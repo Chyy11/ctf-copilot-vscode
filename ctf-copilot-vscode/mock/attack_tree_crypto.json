@@ -1,0 +1,109 @@
+{
+  "challenge": {
+    "id": "crypto_xor_repeat_key_01",
+    "title": "重复密钥异或破解",
+    "category": "Crypto",
+    "flag_format": "flag{...}",
+    "goal": "演示古典密码分析的核心思路：不知道密钥也能靠统计规律（Hamming 距离）推算出密钥长度，再逐位做频率分析还原密钥；同时体会「直接猜常见密钥长度」这种走捷径的路线为什么会被伪命中误导，需要靠统计方法交叉验证。",
+    "difficulty": "进阶",
+    "estimated_minutes": 20,
+    "skills": [
+      "重复密钥 XOR 原理",
+      "Hamming 距离分析",
+      "单字节异或频率分析",
+      "结果证伪与交叉验证"
+    ]
+  },
+  "nodes": [
+    {
+      "node_id": "step_0_analyze",
+      "title": "分析密文特征：判断异或加密",
+      "status": "MET",
+      "node_type": "Recon",
+      "expected_result": "确认加密方式为重复密钥 XOR",
+      "terminal_hint": "python3 solve/crypto_recon.py",
+      "prerequisites": [],
+      "next_nodes": [
+        "step_1a_keysize_hamming",
+        "step_1b_keysize_guess"
+      ],
+      "why": "在动手破解前先判断加密方式：字节分布均匀更像随机/现代加密，不均匀且有周期性则更像古典的重复密钥异或，判断错了后面全白做。"
+    },
+    {
+      "node_id": "step_1a_keysize_hamming",
+      "title": "路线 A：Hamming 距离统计分析密钥长度",
+      "status": "READY",
+      "node_type": "Exploit",
+      "expected_result": "得到一组候选密钥长度（含真实值 6 及其整数倍）",
+      "terminal_hint": "python3 solve/xor_analyze.py",
+      "prerequisites": [
+        "step_0_analyze"
+      ],
+      "next_nodes": [
+        "step_2_recover_key"
+      ],
+      "why": "重复密钥异或下，用同一密钥字节异或的两段密文，其汉明距离会显著低于随机对齐，这是不依赖任何猜测、纯靠统计推算密钥长度的经典方法（经典的 Kasiski/Hamming 距离测试思路）。"
+    },
+    {
+      "node_id": "step_1b_keysize_guess",
+      "title": "路线 B：直接猜常见 CTF 密钥长度",
+      "status": "READY",
+      "node_type": "Exploit",
+      "expected_result": "（大概率是虚假成功：真实 keysize=6 不在猜测列表里，需要切回路线 A）",
+      "terminal_hint": "python3 solve/xor_guess_common_keysize.py",
+      "prerequisites": [
+        "step_0_analyze"
+      ],
+      "next_nodes": [
+        "step_2_recover_key"
+      ],
+      "hint": "输出里如果提示'并没有 flag'，说明这次猜测是巧合命中的伪英文，切换到旁边的「路线 A：Hamming 距离统计分析密钥长度」节点。",
+      "why": "猜常见长度速度快，但本场景故意把真实密钥长度设为 6（不在常见猜测列表里），用来演示「看起来像英文」不等于「真的解对了」——必须有客观的统计依据，而不是凭感觉判断成功。"
+    },
+    {
+      "node_id": "step_2_recover_key",
+      "title": "按密钥长度分块，频率分析恢复密钥",
+      "status": "PENDING",
+      "node_type": "PostExploit",
+      "expected_result": "恢复出密钥 b'ctfkey'",
+      "terminal_hint": "python3 solve/xor_recover_key.py",
+      "prerequisites": [
+        "step_1a_keysize_hamming",
+        "step_1b_keysize_guess"
+      ],
+      "prerequisite_mode": "ANY",
+      "next_nodes": [
+        "step_3_get_flag"
+      ],
+      "why": "知道密钥长度后，问题从「多字节异或」降维成「多组独立的单字节异或」，每组都可以用字符频率分析单独破解——这是把复杂问题拆解成可逐个击破的子问题的典型思路。"
+    },
+    {
+      "node_id": "step_3_get_flag",
+      "title": "用密钥解密全文，提取 flag",
+      "status": "PENDING",
+      "node_type": "GetFlag",
+      "expected_result": "flag{xor_repeat_key_cracked}",
+      "terminal_hint": "python3 solve/get_flag_crypto.py",
+      "prerequisites": [
+        "step_2_recover_key"
+      ],
+      "next_nodes": [
+        "step_4_defense_lesson"
+      ],
+      "why": "验证恢复出的密钥是否真的能解出可读明文和 flag，是整条密码分析链路是否成立的最终检验标准。"
+    },
+    {
+      "node_id": "step_4_defense_lesson",
+      "title": "收官课：这个加密方案该怎么换",
+      "status": "PENDING",
+      "node_type": "Lesson",
+      "expected_result": "能说出至少 2 条可落地的加密选型建议，理解古典密码的局限",
+      "terminal_hint": "python3 solve/crypto_defense_tips.py",
+      "prerequisites": [
+        "step_3_get_flag"
+      ],
+      "next_nodes": [],
+      "why": "破解古典密码的意义不只是拿到 flag，更是理解「为什么它不安全」，从而在自己设计系统时选用有现代密码学论证的算法（如 AES-GCM），而不是自造看似巧妙实则脆弱的变换。"
+    }
+  ]
+}

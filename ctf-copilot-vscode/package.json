@@ -1,0 +1,58 @@
+{
+  "name": "ctf-copilot",
+  "displayName": "CTF Copilot",
+  "description": "CTF 赛博副驾：攻击树 + payload 编辑 + 终端联动的人机协同工作台（Mock 演示）",
+  "version": "0.1.0",
+  "publisher": "ctf-copilot-demo",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Other"],
+  "activationEvents": [],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "ctf-copilot",
+          "title": "CTF Copilot",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "ctf-copilot": [
+        {
+          "type": "webview",
+          "id": "ctfCopilot.treeView",
+          "name": "攻击树"
+        }
+      ]
+    },
+    "commands": [
+      { "command": "ctfCopilot.reset", "title": "CTF Copilot: 重置状态" },
+      { "command": "ctfCopilot.exportWriteup", "title": "CTF Copilot: 导出 Writeup" },
+      { "command": "ctfCopilot.switchScenarioWeb", "title": "CTF Copilot: 切换到 Web 场景" },
+      { "command": "ctfCopilot.switchScenarioCrypto", "title": "CTF Copilot: 切换到 Crypto 场景" },
+      { "command": "ctfCopilot.switchScenarioReverse", "title": "CTF Copilot: 切换到 Reverse 场景" }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run build",
+    "build": "npm run build:webview && npm run build:ext",
+    "build:ext": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node18",
+    "build:webview": "cd webview-ui && npm install && npm run build",
+    "watch:ext": "npm run build:ext -- --watch --sourcemap",
+    "typecheck": "tsc -p ./ --noEmit",
+    "test": "node test/run.js && node test/test_controller.js && python3 test/test_solve.py && python3 test/test_stop_targets.py",
+    "stop-targets": "python3 targets/stop_targets.py"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "esbuild": "^0.21.5",
+    "typescript": "^5.4.5"
+  }
+}

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+out/
+media/webview/
+*.vsix
+.vscode-test/
+__pycache__/
+*.pyc
+targets/crypto/ciphertext.bin

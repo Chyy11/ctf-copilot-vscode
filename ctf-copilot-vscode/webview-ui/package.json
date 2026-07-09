@@ -1,0 +1,25 @@
+{
+  "name": "ctf-copilot-webview",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "reactflow": "^11.11.4",
+    "zustand": "^5.0.14"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@types/vscode-webview": "^1.57.5",
+    "@vitejs/plugin-react": "^6.0.3",
+    "typescript": "^5.4.5",
+    "vite": "^8.1.3"
+  }
+}

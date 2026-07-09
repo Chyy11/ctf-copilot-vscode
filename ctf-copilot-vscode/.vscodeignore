@@ -1,0 +1,17 @@
+.vscode/**
+webview-ui/src/**
+webview-ui/node_modules/**
+webview-ui/*.config.ts
+webview-ui/package.json
+webview-ui/package-lock.json
+webview-ui/index.html
+node_modules/**
+src/**
+docs/**
+test/**
+**/__pycache__/**
+targets/crypto/ciphertext.bin
+**/*.map
+**/tsconfig.json
+.gitignore
+设计方案.md

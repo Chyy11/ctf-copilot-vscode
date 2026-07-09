@@ -1,0 +1,266 @@
+% 用 XeLaTeX 编译（支持中文）：xelatex slides.tex
+\documentclass[UTF8, aspectratio=169]{ctexbeamer}
+
+\usetheme{Madrid}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometry}
+
+\lstdefinestyle{term}{
+  basicstyle=\ttfamily\scriptsize\color{white},
+  backgroundcolor=\color{black},
+  breaklines=true,
+  frame=single,
+  framerule=0pt,
+  columns=fullflexible,
+}
+
+\title{CTF Copilot}
+\subtitle{人机协同的攻击树式 CTF 解题工作台}
+\author{验收汇报}
+\date{\today}
+
+\begin{document}
+
+% ---------------------------------------------------------
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% ---------------------------------------------------------
+\begin{frame}{项目定位}
+  \begin{center}
+    \Large 一个 VSCode 插件\\[6pt]
+    AI 给攻击树建议 $\rightarrow$ 人工审查修改 $\rightarrow$\\
+    确认接管 $\rightarrow$ 终端真实执行攻击脚本 $\rightarrow$ 打本地靶机
+  \end{center}
+  \vfill
+  \begin{alertblock}{和自动打靶脚本的区别}
+    人始终在回路里判断。攻击树里设计了大概率走不通的分支：\\
+    弱口令爆破、猜密钥长度、常见口令字典。\\
+    使用者要学会判断该不该换路线。
+  \end{alertblock}
+\end{frame}
+
+% ---------------------------------------------------------
+\begin{frame}{整体架构：三区联动}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}
+        \item \textbf{左侧 Webview}：攻击树可视化，场景信息，节点详情，终端输出
+        \item \textbf{中间编辑器}：点节点打开该步 payload 代码
+        \item \textbf{终端}：真实执行攻击脚本
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{技术栈}
+        \small
+        \begin{itemize}
+          \item Extension Host：TypeScript + VSCode API
+          \item Webview：React + Vite + React Flow + Zustand
+          \item 打包：esbuild
+          \item 两端靠 \texttt{postMessage} 通信
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------
+\begin{frame}{通信协议}
+  \small
+  \begin{tabular}{ll}
+    \toprule
+    \textbf{Webview $\rightarrow$ Host} & \textbf{Host $\rightarrow$ Webview} \\
+    \midrule
+    NODE\_CLICKED / CONFIRM\_TAKEOVER & INIT\_TREE \\
+    RUN\_TERMINAL & STATE\_UPDATED \\
+    FAIL\_NODE / RETRY\_NODE & TERMINAL\_OUTPUT \\
+    SWITCH\_SCENARIO / RESET / EXPORT\_WRITEUP & \\
+    \bottomrule
+  \end{tabular}
+  \vspace{10pt}
+  \begin{alertblock}{工程取舍}
+    两端独立打包，类型定义 \texttt{types.ts} 手动保持同步。
+  \end{alertblock}
+\end{frame}
+
+% ---------------------------------------------------------
+\begin{frame}{核心逻辑：状态机}
+  \begin{center}
+  \begin{tikzpicture}[
+    node distance=1.6cm and 1.2cm,
+    st/.style={draw, rounded corners, minimum width=2.1cm, minimum height=0.9cm, align=center, font=\small},
+    >={Stealth}
+  ]
+    \node[st, fill=gray!30]   (pending) {PENDING\\未开始};
+    \node[st, fill=blue!25]   (ready)   [right=of pending] {READY\\可开始};
+    \node[st, fill=yellow!40] (prog)    [right=of ready] {IN\_PROGRESS\\待人工审核};
+    \node[st, fill=green!35]  (met)     [right=of prog] {MET\\已完成};
+    \node[st, fill=red!30]    (failed)  [below=of prog] {FAILED\\失败};
+
+    \draw[->] (pending) -- node[above,font=\tiny]{前置满足} (ready);
+    \draw[->] (ready) -- node[above,font=\tiny]{点击节点} (prog);
+    \draw[->] (prog) -- node[above,font=\tiny]{确认接管} (met);
+    \draw[->] (prog) -- node[right,font=\tiny]{标记失败} (failed);
+    \draw[->] (failed) -- node[below,font=\tiny]{重试} (prog);
+  \end{tikzpicture}
+  \end{center}
+\end{frame}
+
+% ---------------------------------------------------------
+\begin{frame}{攻击树设计：ALL / ANY 汇合}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \begin{center}
+      \begin{tikzpicture}[
+        n/.style={draw, rounded corners, minimum width=2.4cm, align=center, font=\scriptsize},
+        >={Stealth}, node distance=0.8cm and 0.8cm
+      ]
+        \node[n] (a) {信息收集};
+        \node[n] (b1) [below left=of a] {SQL 注入\\绕过登录};
+        \node[n] (b2) [below right=of a] {弱口令\\爆破};
+        \node[n] (c) [below=2.1cm of a] {提取 Cookie\\ANY 汇合};
+        \draw[->] (a) -- (b1);
+        \draw[->] (a) -- (b2);
+        \draw[->] (b1) -- (c);
+        \draw[->, dashed] (b2) -- (c);
+      \end{tikzpicture}
+      \end{center}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \begin{itemize}
+        \item ALL：默认，所有前置都 MET 才解锁
+        \item ANY：任意一条前置路线 MET 即可解锁
+        \item 多条路线殊途同归，走通一条就能继续
+        \item 攻击树有分支、有汇合，不是直线流程
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------
+\begin{frame}{三个场景总览}
+  \small
+  \begin{tabular}{lllll}
+    \toprule
+    场景 & 难度 & 耗时 & 靶机方式 & 核心技能 \\
+    \midrule
+    Web & 入门 & 15min & 本地 Flask 登录页 & SQL 注入 \\
+    Crypto & 进阶 & 20min & 本地密文文件服务 & 重复密钥 XOR 破解 \\
+    Reverse & 进阶 & 20min & 本地子进程 crackme & 静态分析还原口令 \\
+    \bottomrule
+  \end{tabular}
+  \vspace{10pt}
+  \begin{center}
+  每个场景收尾都有收官课节点\\
+  拿到 flag 后引导思考如何修复漏洞，攻防闭环
+  \end{center}
+\end{frame}
+
+% ---------------------------------------------------------
+\begin{frame}{mock 建议，真实攻击执行}
+  \begin{itemize}
+    \item AI 攻击树建议：来自 \texttt{mock/*.json}，预先写好的固定数据
+    \item 终端执行是真实的：\texttt{solve/*.py} 是真实 Python 脚本
+    \item 真的拉起本地靶机，发真实 HTTP 请求，调真实子进程
+    \item 所有服务只监听 127.0.0.1，不接触公网和局域网
+    \item Reverse 场景不涉及网络端口，纯本地子进程调用
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------
+\begin{frame}[fragile]{真实终端输出}
+  静态分析还原口令
+  \begin{lstlisting}[style=term]
+$ python3 solve/reverse_static_analysis.py
+[*] 还原公式: plaintext[i] = obfuscated[i] ^ ((i*7+3) & 0xFF)
+[+] 还原出口令: 'Ctf-Rev3rse!'
+  \end{lstlisting}
+  实际运行程序验证
+  \begin{lstlisting}[style=term]
+$ python3 solve/reverse_confirm_password.py
+[*] 用还原出的口令运行 crackme.py: 'Ctf-Rev3rse!'
+[+] 口令正确！flag{reverse_static_analysis_beats_guessing}
+  \end{lstlisting}
+  Web 信息收集，真实请求 127.0.0.1:8081
+  \begin{lstlisting}[style=term]
+[*] GET http://127.0.0.1:8081/login
+[+] 确认登录接口路径: /login
+[+] 观察到表单字段: ['username', 'password']
+  \end{lstlisting}
+\end{frame}
+
+% ---------------------------------------------------------
+\begin{frame}{关键交互功能}
+  \small
+  \begin{itemize}
+    \item 点节点开 payload：打开 \texttt{payload\_code} 对应文档
+    \item 确认接管：读取当前编辑器里的真实文本，人工改动会被采纳
+    \item 运行终端：只真实执行一次，输出回显进可见终端，两处显示保持一致
+    \item 切场景：下拉框和命令面板两个入口，都会重新加载对应 JSON
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------
+\begin{frame}{测试保障：4 个文件，39 条断言}
+  \small
+  \begin{tabular}{lll}
+    \toprule
+    测试文件 & 断言数 & 覆盖内容 \\
+    \midrule
+    test/run.js & 10 & 状态机与攻击树图完整性 \\
+    test/test\_controller.js & 9 & 完整消息协议走查 \\
+    test/test\_solve.py & 18 & 真实子进程跑每个 solve 脚本 \\
+    test/test\_stop\_targets.py & 2 & 靶机进程启停清理 \\
+    \bottomrule
+  \end{tabular}
+  \vspace{8pt}
+  \begin{center}
+    \texttt{npm test} 一条命令跑完，全部真实执行
+  \end{center}
+\end{frame}
+
+% ---------------------------------------------------------
+\begin{frame}{本轮主动发现并修复的 4 个 bug}
+  \footnotesize
+  \begin{enumerate}
+    \item 场景横幅黑底黑字，CSS 未指定前景色
+    \item 三个场景里存在两个节点共用同一脚本，输出雷同，拆成独立脚本
+    \item 终端命令被真实执行两遍，随机内容响应导致输出不一致，改为只跑一次并回显
+    \item 命令面板切场景后下拉框不同步，补上场景字段和回归测试
+  \end{enumerate}
+  \begin{alertblock}{全部主动走查发现}
+    每次修复后完整跑一遍类型检查、构建、全部测试，确认无回归。
+  \end{alertblock}
+\end{frame}
+
+% ---------------------------------------------------------
+\begin{frame}{已知限制}
+  \begin{itemize}
+    \item 尚未在真实 VSCode 窗口做完整人工点击走查
+    \item AI 建议是 mock 数据，未接入真实大模型
+    \item 确认接管读取当前激活编辑器，多编辑器分栏场景需留意
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------
+\begin{frame}{总结}
+  \begin{itemize}
+    \item 人机协同的攻击树式解题工作台，不是自动打靶脚本
+    \item AI 建议是 mock，攻击执行真实，安全边界清晰
+    \item 状态机加 ALL/ANY 汇合，攻击树有分支有汇合有死路
+    \item 39 条自动化断言，本轮主动发现修复 4 个 bug
+  \end{itemize}
+  \vfill
+  \begin{center}
+    \Large 现场演示 / Q\&A
+  \end{center}
+\end{frame}
+
+\end{document}

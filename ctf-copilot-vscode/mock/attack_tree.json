@@ -1,0 +1,109 @@
+{
+  "challenge": {
+    "id": "web_login_bypass_01",
+    "title": "登录绕过与后台访问",
+    "category": "Web",
+    "flag_format": "flag{...}",
+    "goal": "演示最经典的 Web 漏洞类型——SQL 注入：理解拼接 SQL 为什么危险，学会观察登录接口的响应差异来定位注入点，并体会「弱口令爆破」这条看似合理的路线在真实场景里为什么大概率走不通，需要人工判断切换路线。",
+    "difficulty": "入门",
+    "estimated_minutes": 15,
+    "skills": [
+      "SQL 注入",
+      "HTTP 请求分析",
+      "Cookie/Session 机制",
+      "攻防路线判断"
+    ]
+  },
+  "nodes": [
+    {
+      "node_id": "step_0_recon",
+      "title": "信息收集：定位登录接口",
+      "status": "MET",
+      "node_type": "Recon",
+      "expected_result": "确认登录接口路径 /login",
+      "terminal_hint": "python3 solve/web_recon.py",
+      "prerequisites": [],
+      "next_nodes": [
+        "step_1a_sqli_bypass",
+        "step_1b_bruteforce"
+      ],
+      "why": "任何攻击的第一步都是信息收集：不看清接口长什么样就直接扔 payload，效率低还容易误判。这一步只做观察，不做任何尝试。"
+    },
+    {
+      "node_id": "step_1a_sqli_bypass",
+      "title": "路线 A：SQL 注入绕过登录",
+      "status": "READY",
+      "node_type": "Exploit",
+      "expected_result": "登录逻辑异常，返回管理面板",
+      "terminal_hint": "python3 solve/test_login.py",
+      "prerequisites": [
+        "step_0_recon"
+      ],
+      "next_nodes": [
+        "step_2_extract_cookie"
+      ],
+      "why": "如果后端把用户名直接拼进 SQL 查询（如 `SELECT * FROM users WHERE name='<输入>'`），`' OR '1'='1' -- ` 会让 WHERE 条件恒为真并注释掉密码校验部分，这是 SQL 注入最经典的手法。"
+    },
+    {
+      "node_id": "step_1b_bruteforce",
+      "title": "路线 B：常见弱口令爆破 admin",
+      "status": "READY",
+      "node_type": "Exploit",
+      "expected_result": "（大概率失败：admin 密码为随机生成，走不通，需要切回路线 A）",
+      "terminal_hint": "python3 solve/bruteforce_login.py",
+      "prerequisites": [
+        "step_0_recon"
+      ],
+      "next_nodes": [
+        "step_2_extract_cookie"
+      ],
+      "hint": "字典耗尽仍未命中就别死磕了，切换到旁边的「路线 A：SQL 注入绕过登录」节点。",
+      "why": "现实里 AI 副驾常会先建议『看起来最省事』的弱口令爆破，但如果目标密码是随机生成的，这条路线注定低效——这个节点故意设计成大概率失败，用来练习「及时止损、换路线」的判断力，而不是无脑试到底。"
+    },
+    {
+      "node_id": "step_2_extract_cookie",
+      "title": "提取会话 Cookie",
+      "status": "PENDING",
+      "node_type": "PostExploit",
+      "expected_result": "获得 admin session cookie",
+      "terminal_hint": "python3 solve/extract_cookie.py",
+      "prerequisites": [
+        "step_1a_sqli_bypass",
+        "step_1b_bruteforce"
+      ],
+      "prerequisite_mode": "ANY",
+      "next_nodes": [
+        "step_3_get_flag"
+      ],
+      "why": "登录绕过之后系统不会自动把 flag 送到手上，还需要拿到能证明身份的会话凭证——这一步演示了「拿到访问权限」和「能读取敏感数据」之间通常还隔着一步凭证提取。"
+    },
+    {
+      "node_id": "step_3_get_flag",
+      "title": "访问后台读取 flag",
+      "status": "PENDING",
+      "node_type": "GetFlag",
+      "expected_result": "flag{mock_ctf_flag_demo}",
+      "terminal_hint": "python3 solve/get_flag.py",
+      "prerequisites": [
+        "step_2_extract_cookie"
+      ],
+      "next_nodes": [
+        "step_4_defense_lesson"
+      ],
+      "why": "拿到合法凭证后访问受保护资源，验证整条攻击链闭环——这也是判断「flag 是否真的拿到」的最终标准。"
+    },
+    {
+      "node_id": "step_4_defense_lesson",
+      "title": "收官课：如何修复这个登录接口",
+      "status": "PENDING",
+      "node_type": "Lesson",
+      "expected_result": "能说出至少 2 条可落地的修复建议，理解攻防是对称的",
+      "terminal_hint": "python3 solve/web_defense_tips.py",
+      "prerequisites": [
+        "step_3_get_flag"
+      ],
+      "next_nodes": [],
+      "why": "CTF 副驾不应该止步于「拿到 flag 就结束」——攻防知识只有回到「如何修」才闭环，这也是让使用者带走可迁移的安全设计原则，而不只是一条 payload 的关键一步。"
+    }
+  ]
+}

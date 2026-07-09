@@ -1,0 +1,110 @@
+{
+  "challenge": {
+    "id": "reverse_crackme_01",
+    "title": "本地 Crackme 口令校验",
+    "category": "Reverse",
+    "flag_format": "flag{...}",
+    "goal": "演示逆向工程里最基础也最重要的判断：面对一个未知校验程序，「读代码算出答案」和「拿字典硬撞」哪条路线更靠谱？通过静态分析还原出确定性的变换公式，直接反推出唯一正确口令，同时体会为什么常见弱口令字典在这里注定全军覆没。",
+    "difficulty": "进阶",
+    "estimated_minutes": 20,
+    "skills": [
+      "静态代码分析",
+      "位运算可逆性推导",
+      "字典攻击的适用边界",
+      "子进程调用验证"
+    ]
+  },
+  "nodes": [
+    {
+      "node_id": "step_0_recon",
+      "title": "信息收集：运行 crackme.py，观察校验反馈",
+      "status": "MET",
+      "node_type": "Recon",
+      "expected_result": "确认程序会对输入口令做校验",
+      "terminal_hint": "python3 solve/reverse_recon.py",
+      "prerequisites": [],
+      "next_nodes": [
+        "step_1a_static_analysis",
+        "step_1b_guess_common"
+      ],
+      "why": "逆向前先跑一遍程序、看它的输入输出行为，确认这是「口令校验」而不是别的功能，避免带着错误假设直接去分析源码。"
+    },
+    {
+      "node_id": "step_1a_static_analysis",
+      "title": "路线 A：静态分析源码，还原异或变换公式",
+      "status": "READY",
+      "node_type": "Exploit",
+      "expected_result": "还原出正确口令 'Ctf-Rev3rse!'",
+      "terminal_hint": "python3 solve/reverse_static_analysis.py",
+      "source_file": "targets/reverse/crackme.py",
+      "prerequisites": [
+        "step_0_recon"
+      ],
+      "next_nodes": [
+        "step_2_confirm_password"
+      ],
+      "why": "XOR 是自逆运算（a^b^b=a），只要能从源码里读出混淆字节和变换公式，就能直接算出唯一正确口令，不需要任何猜测——这是逆向工程里「确定性推导优于暴力尝试」的典型例子。"
+    },
+    {
+      "node_id": "step_1b_guess_common",
+      "title": "路线 B：直接用常见弱口令字典硬撞",
+      "status": "READY",
+      "node_type": "Exploit",
+      "expected_result": "（大概率全部未命中：正确口令是按固定公式算出来的，不在常见字典里）",
+      "terminal_hint": "python3 solve/reverse_guess_common_passwords.py",
+      "prerequisites": [
+        "step_0_recon"
+      ],
+      "next_nodes": [
+        "step_2_confirm_password"
+      ],
+      "hint": "字典耗尽仍未命中，说明这条路线走不通，切换到旁边的「路线 A：静态分析源码，还原异或变换公式」节点。",
+      "why": "字典攻击对「人设置的弱口令」很有效，但对「程序按固定算法生成的口令」几乎无效——这个节点用来演示两类风险要用不同方法应对，选错方法只会浪费时间。"
+    },
+    {
+      "node_id": "step_2_confirm_password",
+      "title": "用还原出的口令运行 crackme.py，确认校验通过",
+      "status": "PENDING",
+      "node_type": "PostExploit",
+      "expected_result": "输出「口令正确！」",
+      "terminal_hint": "python3 solve/reverse_confirm_password.py",
+      "prerequisites": [
+        "step_1a_static_analysis",
+        "step_1b_guess_common"
+      ],
+      "prerequisite_mode": "ANY",
+      "next_nodes": [
+        "step_3_get_flag"
+      ],
+      "why": "推导出的口令未必真的正确（公式可能读错、字节序可能弄反），必须实际跑一遍程序验证，而不是仅凭静态推导就断定成功。"
+    },
+    {
+      "node_id": "step_3_get_flag",
+      "title": "从程序输出中提取 flag",
+      "status": "PENDING",
+      "node_type": "GetFlag",
+      "expected_result": "flag{reverse_static_analysis_beats_guessing}",
+      "terminal_hint": "python3 solve/reverse_get_flag.py",
+      "prerequisites": [
+        "step_2_confirm_password"
+      ],
+      "next_nodes": [
+        "step_4_defense_lesson"
+      ],
+      "why": "校验通过只代表口令正确，flag 通常还需要从程序的最终输出里额外提取一次，这是很多新手会漏掉的最后一步。"
+    },
+    {
+      "node_id": "step_4_defense_lesson",
+      "title": "收官课：如何加固这个口令校验",
+      "status": "PENDING",
+      "node_type": "Lesson",
+      "expected_result": "能说出至少 2 条可落地的加固建议，理解混淆和加密的区别",
+      "terminal_hint": "python3 solve/reverse_defense_tips.py",
+      "prerequisites": [
+        "step_3_get_flag"
+      ],
+      "next_nodes": [],
+      "why": "逆向出弱点之后，更重要的是理解「客户端本地校验」这种设计模式本身的局限，从而在真实项目里把敏感校验放到服务端，而不是依赖混淆来'防破解'。"
+    }
+  ]
+}
