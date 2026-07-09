@@ -2,7 +2,7 @@
 
 VSCode 插件：侧边栏攻击树（Webview / React Flow）+ 主编辑区 payload + 终端区三区联动，由本地 Mock JSON 状态机驱动，演示"AI 副驾提出解题步骤 → 人类审核修改 → 确认接管 → 状态推进"的人机协同 CTF 解题流程。
 
-详细设计见仓库根目录 `设计方案.md`，开发过程记录见 `docs/report.md`。
+详细设计见仓库根目录 `设计方案.md`。
 
 ## 安全边界
 
@@ -32,8 +32,7 @@ ctf-copilot-vscode/
 ├── mock/                  Mock 状态机数据（Web / Crypto / Reverse 三套场景，含分支/汇合结构）
 ├── solve/                 终端调用的真实攻击/分析脚本（含至少一条会失败的备选路线）
 ├── targets/               本地漏洞靶机（仅监听 127.0.0.1，按需自动拉起）
-├── media/                 图标 + 打包后的 webview 静态资源（构建产物）
-└── docs/report.md         开发过程报告
+└── media/                 图标 + 打包后的 webview 静态资源（构建产物）
 ```
 
 ## 安装与构建
